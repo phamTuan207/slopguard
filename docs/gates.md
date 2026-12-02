@@ -17,8 +17,9 @@ optional; defaults are shown per gate.
   known credential formats.
 - Blocks: AWS and GitHub token shapes, private keys, JWTs, generic
   `api_key = "..."` assignments, email addresses, IPv4 addresses, home
-  directory paths, person-framing phrases ("the owner wants..."), plus
-  any term in the project denylist.
+  directory paths, person-framing phrases (text that attributes
+  decisions to an individual instead of stating the engineering
+  reason), plus any term in the project denylist.
 - Bypass risk: local hook is bypassable by design (`--no-verify`); the
   CI job is not, short of editing the caller workflow (see gate
   self-protection in the README). Allowlist lines (example domains,
