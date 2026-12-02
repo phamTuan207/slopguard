@@ -31,7 +31,7 @@ CI reruns the test suite and uses its own JUnit report. Agent claims about passi
 
 1. Server secrets. GitHub push protection blocks known credential formats before they enter history. It is free for public repos. Enable delegated bypass so only the repo owner can approve an exception.
 2. Local hooks. pre-commit runs the same checks on staged files. They are fast and bypassable with `--no-verify`, which is why no gate depends on them.
-3. CI required checks. The reusable workflow in this repo, pinned by SHA, is called from a thin file in your repo. This is the enforcement point.
+3. CI required checks. The reusable workflow in this repo, pinned by SHA, is called from a thin file in your repo.
 4. Ruleset. Requires the PR, the checks in strict mode, and the commit subject shape. The bypass list is empty, so changing a gate is a settings change by the repo owner.
 5. Gate self-protection. Put `.github/` and gate config under CODEOWNERS, and treat caller-workflow edits as gate changes. The pinned SHA stops a PR from editing the checks judging it.
 
