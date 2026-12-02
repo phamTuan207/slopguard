@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites><testsuite name="pytest" tests="3" failures="1" errors="0" skipped="0">
+<testcase classname="t" name="a"><failure message="boom"/></testcase>
+</testsuite></testsuites>

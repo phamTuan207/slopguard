@@ -1,0 +1,44 @@
+name: ci
+
+# SlopGuard gates itself: planted evasions must be caught, the tree must
+# be clean of personal information and long dashes, workflows must parse
+# and pin actions to full SHAs.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  self-tests:
+    name: self-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Planted-evasion self-tests
+        run: bash tests/run-tests.sh
+      - name: YAML parses
+        run: |
+          python3 - <<'PY'
+          import glob, sys
+          try:
+              import yaml
+          except ImportError:
+              print("pyyaml missing; skipping parse check")
+              sys.exit(0)
+          for path in sorted(glob.glob(".github/workflows/*.yml") +
+                             glob.glob("examples/*.yml") +
+                             [".pre-commit-hooks.yaml"]):
+              with open(path, encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+              print("yaml ok:", path)
+          PY
+      - name: Personal-information scan on own tree
+        run: python3 scripts/pii_scan.py
+      - name: Dash check on own docs
+        run: python3 scripts/dash_check.py $(git ls-files '*.md')
+      - name: Action pins
+        run: python3 scripts/pin_check.py .github/workflows

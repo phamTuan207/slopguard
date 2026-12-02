@@ -1,0 +1,19 @@
+# Hooks published by SlopGuard. Consumers reference this repo with a
+# pinned rev in .pre-commit-config.yaml. Hooks are fast local feedback,
+# never enforcement: every hook here has a CI twin in gates.yml.
+- id: slopguard-pii-scan
+  name: slopguard pii scan (staged)
+  entry: hooks/pii-scan.sh
+  language: script
+  types: [text]
+  pass_filenames: false
+- id: slopguard-commit-msg
+  name: slopguard commit message format
+  entry: hooks/commit-msg.sh
+  language: script
+  stages: [commit-msg]
+- id: slopguard-dash-check
+  name: slopguard dash check
+  entry: hooks/dash-check.sh
+  language: script
+  types: [markdown]

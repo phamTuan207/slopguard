@@ -43,7 +43,15 @@ def main():
         print(f"demo_check: cannot read diff: {exc}", file=sys.stderr)
         return 2
 
-    changed = [l[6:] for l in diff.splitlines() if l.startswith("+++ b/")]
+    changed = []
+    for l in diff.splitlines():
+        if l.startswith("+++ b/"):
+            changed.append(l[6:])
+        elif l.startswith("diff --git "):
+            parts = l.split(" b/", 1)
+            if len(parts) == 2:
+                changed.append(parts[1])
+    changed = list(dict.fromkeys(changed))
     ui_changed = [f for f in changed
                   if any(fnmatch.fnmatch(f, g) for g in ui_globs)]
     if not ui_changed:

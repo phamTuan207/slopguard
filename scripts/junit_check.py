@@ -31,8 +31,9 @@ def main():
         try:
             t, f, e, s = totals(path)
         except (OSError, ET.ParseError) as exc:
-            problems.append(f"{path}: cannot parse JUnit report: {exc}")
-            continue
+            print(f"junit_check: cannot read report {path}: {exc}",
+                  file=sys.stderr)
+            return 2
         grand = [g + v for g, v in zip(grand, (t, f, e, s))]
         print(f"junit {path}: tests={t} failures={f} errors={e} skipped={s}")
     t, f, e, s = grand

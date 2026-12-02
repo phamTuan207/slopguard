@@ -1,0 +1,279 @@
+name: slopguard-gates
+
+# Reusable hard gates for AI coding agents. Consumers call this workflow
+# pinned to a full commit SHA:
+#   uses: phamTuan207/slopguard/.github/workflows/gates.yml@<sha>
+# Each job reports as "<caller-job> / <job>" and can be named as a
+# required status check in a ruleset. See docs/integration.md.
+
+on:
+  workflow_call:
+    inputs:
+      test-command:
+        description: "Command that runs the test suite and writes JUnit XML. Empty skips the test-rerun job."
+        type: string
+        default: ""
+      junit-glob:
+        description: "Glob for JUnit XML reports produced by test-command."
+        type: string
+        default: "junit*.xml"
+      run-demo:
+        description: "Run the demo-artifact gate for UI paths."
+        type: boolean
+        default: true
+      run-dependency-review:
+        description: "Run actions/dependency-review-action (needs the dependency graph enabled)."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  pii-scan:
+    name: pii-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Scan PR diff for secrets and personal information
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff "$BASE_SHA...$HEAD_SHA" > /tmp/pr.diff
+          python3 .slopguard/scripts/pii_scan.py --diff-file /tmp/pr.diff
+
+  commit-hygiene:
+    name: commit-hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Lint commit subjects and trailers over the PR range
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 .slopguard/scripts/commit_hygiene.py --range "$BASE_SHA..$HEAD_SHA"
+
+  evidence:
+    name: evidence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Extract PR body (injection-safe, via event payload file)
+        run: |
+          python3 - <<'PY'
+          import json, os
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
+              event = json.load(fh)
+          body = (event.get("pull_request") or {}).get("body") or ""
+          with open("/tmp/pr-body.md", "w", encoding="utf-8") as fh:
+              fh.write(body)
+          PY
+      - name: Validate evidence schema and binding tuple
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff "$BASE_SHA...$HEAD_SHA" > /tmp/pr.diff
+          python3 .slopguard/scripts/evidence_check.py \
+            --body-file /tmp/pr-body.md --head-sha "$HEAD_SHA" \
+            --diff-file /tmp/pr.diff
+
+  test-rerun:
+    name: test-rerun
+    if: inputs.test-command != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Rerun the test suite in CI (agent claims are not input)
+        env:
+          TEST_COMMAND: ${{ inputs.test-command }}
+        run: eval "$TEST_COMMAND"
+      - name: Upload JUnit reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slopguard-junit-${{ github.event.pull_request.head.sha }}
+          path: ${{ inputs.junit-glob }}
+          if-no-files-found: error
+      - name: Parse JUnit (tests>0, failures=0, errors=0)
+        env:
+          JUNIT_GLOB: ${{ inputs.junit-glob }}
+        run: python3 .slopguard/scripts/junit_check.py $JUNIT_GLOB
+
+  test-integrity:
+    name: test-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Extract PR body
+        run: |
+          python3 - <<'PY'
+          import json, os
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
+              event = json.load(fh)
+          body = (event.get("pull_request") or {}).get("body") or ""
+          with open("/tmp/pr-body.md", "w", encoding="utf-8") as fh:
+              fh.write(body)
+          PY
+      - name: Block test edits without source edits, and skip markers
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff "$BASE_SHA...$HEAD_SHA" > /tmp/pr.diff
+          python3 .slopguard/scripts/test_integrity.py \
+            --diff-file /tmp/pr.diff --body-file /tmp/pr-body.md
+
+  diff-scope:
+    name: diff-scope
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Extract PR body
+        run: |
+          python3 - <<'PY'
+          import json, os
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
+              event = json.load(fh)
+          body = (event.get("pull_request") or {}).get("body") or ""
+          with open("/tmp/pr-body.md", "w", encoding="utf-8") as fh:
+              fh.write(body)
+          PY
+      - name: Changed paths must match the declared scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff "$BASE_SHA...$HEAD_SHA" > /tmp/pr.diff
+          python3 .slopguard/scripts/diff_scope.py \
+            --diff-file /tmp/pr.diff --body-file /tmp/pr-body.md
+
+  demo:
+    name: demo
+    if: inputs.run-demo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Extract PR body
+        run: |
+          python3 - <<'PY'
+          import json, os
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
+              event = json.load(fh)
+          body = (event.get("pull_request") or {}).get("body") or ""
+          with open("/tmp/pr-body.md", "w", encoding="utf-8") as fh:
+              fh.write(body)
+          PY
+      - name: UI changes must carry demo media named in the PR body
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git diff "$BASE_SHA...$HEAD_SHA" > /tmp/pr.diff
+          python3 .slopguard/scripts/demo_check.py \
+            --diff-file /tmp/pr.diff --body-file /tmp/pr-body.md
+
+  supply-chain:
+    name: supply-chain
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Resolve gate ref
+        id: gate
+        env:
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: echo "ref=${WORKFLOW_REF##*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phamTuan207/slopguard
+          ref: ${{ steps.gate.outputs.ref }}
+          path: .slopguard
+      - name: Dependency review (new deps, CVEs, licenses)
+        if: inputs.run-dependency-review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+      - name: All actions pinned to full SHAs
+        run: python3 .slopguard/scripts/pin_check.py .github/workflows

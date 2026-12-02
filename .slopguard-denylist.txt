@@ -1,0 +1,3 @@
+# Project-specific terms that must never appear in repo text, one per line.
+# Lines starting with # are comments. Keep this file free of the very
+# secrets it protects: list shapes and codenames, never live values.

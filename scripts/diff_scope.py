@@ -67,9 +67,14 @@ def main():
     for raw in diff.splitlines():
         if raw.startswith("+++ b/"):
             changed.append(raw[6:])
+        elif raw.startswith("diff --git "):
+            parts = raw.split(" b/", 1)
+            if len(parts) == 2:
+                changed.append(parts[1])
         elif (raw.startswith("+") and not raw.startswith("+++")) or \
                 (raw.startswith("-") and not raw.startswith("---")):
             lines_changed += 1
+    changed = list(dict.fromkeys(changed))
 
     problems = []
     for f in changed:

@@ -1,0 +1,1 @@
+{"commit":{"trailers":["Task","Test-Author","Grader","Trace"]},"demo":{"dir":"demo/"},"pii":{"denylist":".slopguard-denylist.txt","exclude":["vendor/**","tests/fixtures/**"]},"scope":{"allowed":["**"],"max_lines":5000}}

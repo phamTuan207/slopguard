@@ -53,9 +53,14 @@ def parse_diff(path):
     with open(path, encoding="utf-8", errors="replace") as fh:
         for raw in fh:
             line = raw.rstrip("\n")
-            if line.startswith("+++ b/"):
+            if line.startswith("diff --git "):
+                parts = line.split(" b/", 1)
+                if len(parts) == 2 and parts[1] not in changed:
+                    changed.append(parts[1])
+            elif line.startswith("+++ b/"):
                 current = line[6:]
-                changed.append(current)
+                if current not in changed:
+                    changed.append(current)
             elif line.startswith("+") and not line.startswith("+++") and current:
                 added.append((current, line[1:]))
     return changed, added

@@ -1,0 +1,17 @@
+diff --git a/src/app.py b/src/app.py
+--- a/src/app.py
++++ b/src/app.py
+@@ -1,2 +1,3 @@
+ def main():
++    print("hello")
+     return 0
+diff --git a/tests/test_app.py b/tests/test_app.py
+--- a/tests/test_app.py
++++ b/tests/test_app.py
+@@ -1,2 +1,4 @@
+ def test_main():
+     assert main() == 0
++
++def test_hello(capsys):
++    main()
++    assert "hello" in capsys.readouterr().out

@@ -1,0 +1,6 @@
+fix(api): handle empty payload
+
+Task: T-123
+Test-Author: agent-a
+Grader: agent-b
+Trace: 9f2c1ab

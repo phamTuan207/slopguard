@@ -1,0 +1,8 @@
+diff --git a/src/components/Button.tsx b/src/components/Button.tsx
+--- a/src/components/Button.tsx
++++ b/src/components/Button.tsx
+@@ -1,2 +1,2 @@
+ export function Button() {
+-  return <button>Old</button>;
++  return <button>New</button>;
+ }

@@ -1,0 +1,24 @@
+# Copy this file to .github/workflows/slopguard.yml in a consumer repo.
+# Replace the SHA below with the full commit SHA of the SlopGuard release
+# you adopt. Never pin to a tag or branch: a moved ref is a weakened gate.
+# Gate upgrades arrive as bump PRs that change this one line.
+
+name: slopguard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  gates:
+    uses: phamTuan207/slopguard/.github/workflows/gates.yml@0000000000000000000000000000000000000000 # pin: replace with a real SlopGuard commit SHA
+    with:
+      # Command that runs your tests and writes JUnit XML.
+      # Example for pytest: "python -m pytest -q --junitxml=junit.xml"
+      test-command: ""
+      junit-glob: "junit*.xml"
+      run-demo: true
+      run-dependency-review: true
