@@ -4,9 +4,9 @@ Deterministic CI gates for AI coding agents. Each gate is a script with a binary
 
 ## Why this exists
 
-SlopGuard came from a multi-agent fleet whose logs recorded false "done" claims in about 11% of logged errors. In a 53-task benchmark, 5.7% of tasks needed a rerun after they were marked finished. Prompt rules did not catch those cases under load. Every rule below runs as a script in CI.
+SlopGuard came from a multi-agent fleet whose logs recorded false "done" claims in about 11% of logged errors. In a 53-task benchmark, 5.7% of tasks needed a rerun after they were marked finished. In a 60-case edge sweep, 13.3% of cases did not pass on the first attempt. Those figures describe the problem, not SlopGuard's results. Under load, agents still edited tests instead of code, reported success from stale screenshots, and pasted credentials into config files. Prompt rules did not stop them. Every rule below runs as a script in CI.
 
-CI reruns the test suite and uses its own JUnit report. Agent claims about passing tests do not enter the verdict. The diff is scanned for secrets and personal data before merge. Test files cannot change without source changes, and skip markers cannot be added quietly. Changed paths must match the scope in the PR body. The PR body must bind its evidence to the head SHA and diff hash, so a rebase invalidates it. UI changes must name demo media in the PR body. Third-party actions must be pinned to a full commit SHA.
+CI reruns the test suite and uses its own JUnit report. Agent claims about passing tests do not enter the verdict. The diff is scanned for secrets and personal data before merge. Local hooks catch most of it before push. Test files cannot change without source changes, and skip markers cannot be added quietly. Changed paths must match the scope in the PR body. The PR body must bind its evidence to the head SHA and diff hash, so a rebase invalidates it. UI changes must name demo media in the PR body. Third-party actions must be pinned to a full commit SHA.
 
 ## Gates
 
@@ -25,7 +25,7 @@ CI reruns the test suite and uses its own JUnit report. Agent claims about passi
 
 1. Copy `examples/caller-workflow.yml` to `.github/workflows/slopguard.yml`. Replace the placeholder SHA with a SlopGuard commit SHA, and set `test-command` to the command that runs your suite and writes JUnit XML.
 2. Apply the ruleset: `scripts/apply-ruleset.sh <owner>/<repo>`. Needs `gh` with admin access. It requires a PR, names the gates as required checks in strict mode, blocks force pushes and deletions, and checks commit subjects on the server.
-3. Add the pre-commit hooks for local feedback (`docs/integration.md`). Hooks are convenience. CI is the enforcement layer.
+3. Optional: add the pre-commit hooks for local feedback (`docs/integration.md`). Hooks are convenience. CI is the enforcement layer.
 
 ## Enforcement layers
 
